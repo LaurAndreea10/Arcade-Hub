@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arcade Hub — Laura Andreea · 4 Mini-Games</title>
+<meta name="description" content="Hub interactiv cu 4 jocuri: Pixel Runner, Neon Shooter, Logic Grid (CRM), Quiz Master tech. Vanilla JS · Canvas · Zero dependențe.">
+<meta name="author" content="Laura Andreea">
+<meta property="og:title" content="Arcade Hub — Laura Andreea">
+<meta property="og:description" content="4 jocuri într-un singur fișier HTML. Pixel Runner · Neon Shooter · Logic Grid · Quiz Master.">
+<meta property="og:type" content="website">
+<style>
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; }
+  body { background: #040d1a; font-family: 'JetBrains Mono', 'Courier New', monospace; color: #e0f0ff; }
+
+  /* ── HUB SCREEN ── */
+  #hub {
+    width: 100vw; height: 100vh;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 0;
+  }
+  .hub-eyebrow { font-size: 10px; letter-spacing: 5px; color: #1a4060; text-transform: uppercase; margin-bottom: 8px; }
+  .hub-name {
+    font-size: clamp(28px, 6vw, 48px); font-weight: 900;
+    letter-spacing: 4px; color: #00d4ff;
+    text-shadow: 0 0 30px #00d4ff55;
+    margin-bottom: 4px;
+  }
+  .hub-tagline { font-size: 9px; letter-spacing: 4px; color: #0f3050; text-transform: uppercase; margin-bottom: 36px; }
+  .game-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: min(420px, 90vw); }
+  .game-btn {
+    background: #050f1e; border: 1px solid #0a2a44;
+    padding: 18px 20px; cursor: pointer; text-align: left;
+    transition: border-color 0.2s, background 0.2s, transform 0.15s;
+    position: relative; overflow: hidden;
+  }
+  .game-btn:hover { border-color: var(--accent); background: #071828; transform: translateY(-2px); }
+  .game-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .btn-accent-line {
+    position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: var(--accent); opacity: 0; transition: opacity 0.2s;
+  }
+  .game-btn:hover .btn-accent-line { opacity: 1; }
+  .btn-icon { font-size: 22px; margin-bottom: 8px; display: block; }
+  .btn-title { font-size: 11px; font-weight: 700; letter-spacing: 2px; color: var(--accent); text-transform: uppercase; display: block; }
+  .btn-desc { font-size: 9px; letter-spacing: 1px; color: #1a4060; margin-top: 4px; text-transform: uppercase; display: block; }
+  .hub-scores { display: flex; gap: 28px; margin-top: 28px; }
+  .hub-score { text-align: center; }
+  .hub-score-val { font-size: 18px; font-weight: 700; color: #00d4ff; display: block; }
+  .hub-score-lbl { font-size: 8px; letter-spacing: 2px; color: #0f3050; text-transform: uppercase; display: block; margin-top: 2px; }
+  .hub-credits { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); font-size: 8px; letter-spacing: 3px; color: #0a2535; text-transform: uppercase; white-space: nowrap; }
+  .hub-credits a { color: #1a4a6a; text-decoration: none; }
+  .hub-credits a:hover { color: #00d4ff; }
+
+  /* ── GAME CONTAINER ── */
+  #game-container { display: none; width: 100vw; height: 100vh; flex-direction: column; }
+  .game-header {
+    display: flex; align-items: center; gap: 14px;
+    padding: 8px 16px; border-bottom: 1px solid #0a2540;
+    background: #030c18; flex-shrink: 0; height: 42px;
+  }
+  .back-btn {
+    background: none; border: 1px solid #0a2540; color: #1a5070;
+    font-family: inherit; font-size: 8px; letter-spacing: 2px;
+    padding: 5px 10px; cursor: pointer; text-transform: uppercase;
+    transition: border-color 0.2s, color 0.2s;
+  }
+  .back-btn:hover { border-color: #00d4ff; color: #00d4ff; }
+  .game-title-bar { font-size: 10px; letter-spacing: 3px; color: var(--g-accent, #00d4ff); text-transform: uppercase; flex: 1; font-weight: 700; }
+  .score-hud { font-size: 9px; letter-spacing: 2px; color: #1a4060; display: flex; gap: 16px; }
+  .score-hud span { color: #00d4ff; font-weight: 700; }
+  #game-canvas { display: block; flex: 1; width: 100%; cursor: pointer; }
+
+  /* ── QUIZ ── */
+  #quiz-area {
+    flex: 1; display: none; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 24px 20px; gap: 16px;
+    overflow-y: auto;
+  }
+  .quiz-meta { font-size: 8px; letter-spacing: 3px; color: #0f3050; text-transform: uppercase; }
+  .quiz-q { font-size: 14px; letter-spacing: 0.5px; color: #c0d8f0; text-align: center; max-width: 520px; line-height: 1.7; }
+  .quiz-timer { font-size: 32px; font-weight: 700; color: #00d4ff; letter-spacing: 6px; transition: color 0.3s; }
+  .quiz-timer.urgent { color: #ff4455; }
+  .quiz-streak { font-size: 8px; letter-spacing: 3px; color: #0f3050; text-transform: uppercase; }
+  .quiz-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 520px; }
+  .quiz-opt {
+    background: #050f1e; border: 1px solid #0a2540; color: #6090b0;
+    font-family: inherit; font-size: 10px; letter-spacing: 1px;
+    padding: 14px 16px; cursor: pointer; text-align: left;
+    transition: border-color 0.15s, color 0.15s, background 0.15s;
+    text-transform: uppercase; line-height: 1.4;
+  }
+  .quiz-opt:hover:not(:disabled) { border-color: #00d4ff; color: #00d4ff; background: #071828; }
+  .quiz-opt.correct { border-color: #00ff88; color: #00ff88; background: #00180e; }
+  .quiz-opt.wrong { border-color: #ff4455; color: #ff4455; background: #180008; }
+
+  /* ── GRID ── */
+  #grid-area {
+    flex: 1; display: none; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 14px; padding: 20px;
+  }
+  .grid-hint { font-size: 9px; letter-spacing: 2px; color: #0f3050; text-transform: uppercase; }
+  .grid-board { display: grid; gap: 6px; }
+  .grid-cell {
+    width: 56px; height: 56px; border: 1px solid #0a2540;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    font-size: 9px; letter-spacing: 1px; text-transform: uppercase;
+    transition: border-color 0.15s, background 0.15s, color 0.15s;
+    user-select: none; color: #0a2540;
+    font-family: inherit; font-weight: 700;
+  }
+  .grid-cell:hover { border-color: #1a5070; }
+  .grid-cell.flipped { border-color: #aa44ff; background: #0a0518; color: #aa44ff; }
+  .grid-cell.matched { border-color: #00ff88; background: #00180e; color: #00ff88; cursor: default; }
+  .grid-complete { font-size: 11px; letter-spacing: 2px; color: #00ff88; text-transform: uppercase; text-align: center; }
+
+  /* ── ACHIEVEMENTS ── */
+  #ach-toast {
+    position: fixed; bottom: 20px; right: 20px; z-index: 999;
+    background: #050f1e; border: 1px solid #00d4ff;
+    padding: 10px 18px; font-size: 9px; letter-spacing: 2px;
+    color: #00d4ff; text-transform: uppercase;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.3s, transform 0.3s;
+    transform: translateY(8px);
+  }
+  #ach-toast.show { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+
+<!-- HUB SCREEN -->
+<div id="hub" role="main" aria-label="Arcade Hub — selectează un joc">
+  <div class="hub-eyebrow">// laura andreea · portfolio 2026</div>
+  <div class="hub-name">ARCADE HUB</div>
+  <div class="hub-tagline">4 games · select mode · no install</div>
+
+  <div class="game-grid">
+    <button class="game-btn" style="--accent:#00ff88" onclick="startGame('runner')" aria-label="Pixel Runner — endless runner">
+      <div class="btn-accent-line" aria-hidden="true"></div>
+      <span class="btn-icon" aria-hidden="true">🏃</span>
+      <span class="btn-title">Pixel Runner</span>
+      <span class="btn-desc">Endless · Speed scaling</span>
+    </button>
+    <button class="game-btn" style="--accent:#ff6644" onclick="startGame('shooter')" aria-label="Neon Shooter — space shooter">
+      <div class="btn-accent-line" aria-hidden="true"></div>
+      <span class="btn-icon" aria-hidden="true">🚀</span>
+      <span class="btn-title">Neon Shooter</span>
+      <span class="btn-desc">Space · Wave combat</span>
+    </button>
+    <button class="game-btn" style="--accent:#aa44ff" onclick="startGame('grid')" aria-label="Logic Grid — CRM memory match">
+      <div class="btn-accent-line" aria-hidden="true"></div>
+      <span class="btn-icon" aria-hidden="true">🧩</span>
+      <span class="btn-title">Logic Grid</span>
+      <span class="btn-desc">Puzzle · CRM concepts</span>
+    </button>
+    <button class="game-btn" style="--accent:#ffcc00" onclick="startGame('quiz')" aria-label="Quiz Master — tech trivia">
+      <div class="btn-accent-line" aria-hidden="true"></div>
+      <span class="btn-icon" aria-hidden="true">⚡</span>
+      <span class="btn-title">Quiz Master</span>
+      <span class="btn-desc">Tech trivia · Streak</span>
+    </button>
+  </div>
+
+  <div class="hub-scores">
+    <div class="hub-score"><span class="hub-score-val" id="hs-runner">—</span><span class="hub-score-lbl">Runner</span></div>
+    <div class="hub-score"><span class="hub-score-val" id="hs-shooter">—</span><span class="hub-score-lbl">Shooter</span></div>
+    <div class="hub-score"><span class="hub-score-val" id="hs-grid">—</span><span class="hub-score-lbl">Grid</span></div>
+    <div class="hub-score"><span class="hub-score-val" id="hs-quiz">—</span><span class="hub-score-lbl">Quiz</span></div>
+  </div>
+
+  <div class="hub-credits">
+    built by <a href="https://laurandreea10.github.io/codepen-portfolio" target="_blank" rel="noopener">laura andreea</a>
+    &nbsp;·&nbsp; vanilla js · canvas · zero deps
+  </div>
+</div>
+
+<!-- GAME CONTAINER -->
+<div id="game-container" role="main">
+  <div class="game-header">
+    <button class="back-btn" onclick="goHub()" aria-label="Înapoi la hub">← Hub</button>
+    <div class="game-title-bar" id="g-title">GAME</div>
+    <div class="score-hud">
+      SCORE <span id="g-score">0</span>
+      &nbsp; BEST <span id="g-best">—</span>
+    </div>
+  </div>
+  <canvas id="game-canvas" aria-label="Canvas joc" tabindex="0"></canvas>
+  <div id="quiz-area" role="region" aria-label="Quiz"></div>
+  <div id="grid-area" role="region" aria-label="Logic Grid"></div>
+</div>
+
+<div id="ach-toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ── GLOBALS ── */
+const $ = id => document.getElementById(id);
+const scores = JSON.parse(localStorage.getItem('arcade_scores') || '{"runner":0,"shooter":0,"grid":0,"quiz":0}');
+let curGame = null, animId = null, gameOver = false, score = 0;
+
+const ACCENT = { runner:'#00ff88', shooter:'#ff6644', grid:'#aa44ff', quiz:'#ffcc00' };
+const NAMES  = { runner:'PIXEL RUNNER', shooter:'NEON SHOOTER', grid:'LOGIC GRID', quiz:'QUIZ MASTER' };
+
+function saveScores() { try { localStorage.setItem('arcade_scores', JSON.stringify(scores)); } catch(e){} }
+
+function updateHubScores() {
+  ['runner','shooter','grid','quiz'].forEach(g => {
+    $(('hs-'+g)).textContent = scores[g] > 0 ? scores[g] : '—';
+  });
+}
+
+function goHub() {
+  cancelAnimationFrame(animId); animId = null; curGame = null; gameOver = false; score = 0;
+  document.onkeydown = null;
+  $('hub').style.display = 'flex';
+  $('game-container').style.display = 'none';
+  $('quiz-area').style.display = 'none';
+  $('grid-area').style.display = 'none';
+  $('game-canvas').style.display = 'block';
+  $('game-canvas').onclick = null;
+  updateHubScores();
+}
+
+function setScore(v) {
+  score = Math.max(0, v);
+  $('g-score').textContent = score;
+  if (score > scores[curGame]) {
+    scores[curGame] = score;
+    $('g-best').textContent = score;
+    saveScores();
+  }
+}
+
+function toast(msg) {
+  const t = $('ach-toast');
+  t.textContent = '🏆 ' + msg;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+function startGame(type) {
+  cancelAnimationFrame(animId); animId = null;
+  curGame = type; gameOver = false; score = 0;
+  $('hub').style.display = 'none';
+  $('game-container').style.display = 'flex';
+  $('game-container').style.setProperty('--g-accent', ACCENT[type]);
+  $('g-title').textContent = NAMES[type];
+  $('g-title').style.color = ACCENT[type];
+  $('g-score').textContent = '0';
+  $('g-best').textContent = scores[type] > 0 ? scores[type] : '—';
+  $('quiz-area').style.display = 'none';
+  $('grid-area').style.display = 'none';
+  $('game-canvas').style.display = 'block';
+
+  if (type === 'runner') initRunner();
+  else if (type === 'shooter') initShooter();
+  else if (type === 'grid') initGrid();
+  else if (type === 'quiz') initQuiz();
+}
+
+/* ═══════════════════════════════════════
+   PIXEL RUNNER
+═══════════════════════════════════════ */
+function initRunner() {
+  const cvs = $('game-canvas'), ctx = cvs.getContext('2d');
+  cvs.width = cvs.offsetWidth; cvs.height = cvs.offsetHeight;
+  const W = cvs.width, H = cvs.height;
+  const GROUND = H * 0.72, PS = 28;
+  let px = 80, py = GROUND, vy = 0, onGround = true;
+  let spd = 4, frame = 0, obstacles = [], particles = [];
+  let restartPending = false;
+
+  const jump = () => { if (onGround) { vy = -15; onGround = false; } };
+
+  document.onkeydown = e => {
+    if (e.code === 'Space' || e.code === 'ArrowUp') { e.preventDefault(); if (restartPending) restart(); else jump(); }
+    if (e.code === 'Escape') goHub();
+  };
+  cvs.onclick = () => { if (restartPending) restart(); else jump(); };
+
+  function restart() {
+    restartPending = false; gameOver = false; score = 0;
+    px = 80; py = GROUND; vy = 0; onGround = true;
+    spd = 4; frame = 0; obstacles = []; particles = [];
+    cancelAnimationFrame(animId);
+    animId = requestAnimationFrame(tick);
+  }
+
+  function spawnObs() {
+    const h = 18 + Math.random() * 35, w = 12 + Math.random() * 20;
+    obstacles.push({ x: W + 30, y: GROUND + PS / 2 - h, w, h, scored: false });
+  }
+
+  function tick() {
+    if (gameOver) { drawDead(); return; }
+    frame++;
+    spd = 4 + score / 400;
+    const interval = Math.max(48, 85 - Math.floor(score / 250));
+    if (frame % interval === 0) spawnObs();
+
+    vy += 0.72; py += vy;
+    if (py >= GROUND) { py = GROUND; vy = 0; onGround = true; }
+
+    obstacles.forEach(o => { o.x -= spd; });
+    obstacles = obstacles.filter(o => o.x > -60);
+
+    for (const o of obstacles) {
+      if (px + PS * 0.65 > o.x && px + PS * 0.35 < o.x + o.w &&
+          py + PS > o.y && py < o.y + o.h + PS) {
+        for (let i = 0; i < 14; i++) {
+          particles.push({ x: px + PS / 2, y: py + PS / 2, vx: (Math.random() - 0.5) * 7, vy: (Math.random() - 3.5) * 4, life: 1 });
+        }
+        gameOver = true; restartPending = true;
+        if (score >= 500) toast('Speed Demon! 500+');
+        if (score >= 1000) toast('Unstoppable! 1000+');
+        break;
+      }
+    }
+
+    setScore(score + 1);
+
+    particles = particles.filter(p => p.life > 0);
+    particles.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += 0.3; p.life -= 0.045; });
+
+    /* draw */
+    ctx.fillStyle = '#040d1a'; ctx.fillRect(0, 0, W, H);
+    /* grid lines */
+    ctx.strokeStyle = '#06121f'; ctx.lineWidth = 1;
+    for (let x = W - (frame * spd % 80); x < W; x += 80) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    }
+    /* ground */
+    ctx.strokeStyle = '#0a2540'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, GROUND + PS); ctx.lineTo(W, GROUND + PS); ctx.stroke();
+    /* obstacles */
+    obstacles.forEach(o => {
+      ctx.fillStyle = '#ff4455'; ctx.fillRect(o.x, o.y, o.w, o.h);
+      ctx.strokeStyle = '#ff8866'; ctx.lineWidth = 0.5; ctx.strokeRect(o.x, o.y, o.w, o.h);
+    });
+    /* player */
+    ctx.fillStyle = onGround ? '#00ff88' : '#00cc66';
+    ctx.fillRect(px, py, PS, PS);
+    ctx.strokeStyle = '#66ffcc'; ctx.lineWidth = 0.5; ctx.strokeRect(px, py, PS, PS);
+    /* particles */
+    particles.forEach(p => {
+      ctx.globalAlpha = p.life;
+      ctx.fillStyle = '#00ff88'; ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+      ctx.globalAlpha = 1;
+    });
+    /* hint */
+    ctx.fillStyle = '#0a2540'; ctx.font = '9px monospace'; ctx.textAlign = 'center';
+    ctx.fillText('SPACE · ARROW UP · TAP — JUMP', W / 2, H - 14);
+    ctx.textAlign = 'left';
+
+    animId = requestAnimationFrame(tick);
+  }
+
+  function drawDead() {
+    ctx.fillStyle = '#040d1a'; ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ff4455'; ctx.font = 'bold 26px monospace';
+    ctx.fillText('GAME OVER', W / 2, H / 2 - 24);
+    ctx.fillStyle = '#1a4060'; ctx.font = '10px monospace';
+    ctx.fillText('SPACE · CLICK TO RESTART', W / 2, H / 2 + 8);
+    ctx.fillStyle = '#00d4ff'; ctx.font = 'bold 16px monospace';
+    ctx.fillText('SCORE: ' + score, W / 2, H / 2 + 36);
+    ctx.textAlign = 'left';
+  }
+
+  animId = requestAnimationFrame(tick);
+}
+
+/* ═══════════════════════════════════════
+   NEON SHOOTER
+═══════════════════════════════════════ */
+function initShooter() {
+  const cvs = $('game-canvas'), ctx = cvs.getContext('2d');
+  cvs.width = cvs.offsetWidth; cvs.height = cvs.offsetHeight;
+  const W = cvs.width, H = cvs.height;
+
+  let ship = { x: W / 2, y: H - 60, w: 18, h: 24 };
+  let bullets = [], enemies = [], particles = [], stars = [];
+  let wave = 1, frame = 0, mx = W / 2, restartPending = false;
+
+  for (let i = 0; i < 60; i++) {
+    stars.push({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.5, spd: 0.3 + Math.random() * 0.7 });
+  }
+
+  const handleMove = x => { mx = x; };
+  cvs.onmousemove = e => handleMove(e.offsetX);
+  cvs.ontouchmove = e => { e.preventDefault(); handleMove(e.touches[0].clientX - cvs.getBoundingClientRect().left); };
+
+  document.onkeydown = e => {
+    if (e.code === 'Space') { e.preventDefault(); if (restartPending) restart(); }
+    if (e.code === 'Escape') goHub();
+  };
+  cvs.onclick = () => { if (restartPending) restart(); };
+
+  function restart() {
+    restartPending = false; gameOver = false; score = 0;
+    bullets = []; enemies = []; particles = []; wave = 1; frame = 0;
+    ship.x = W / 2;
+    spawnWave(); cancelAnimationFrame(animId); animId = requestAnimationFrame(tick);
+  }
+
+  function spawnWave() {
+    const cols = Math.min(3 + wave, 8), rows = Math.min(1 + Math.floor(wave / 2), 3);
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        enemies.push({
+          x: 50 + c * (W - 100) / (cols - 1 || 1),
+          y: 40 + r * 46,
+          w: 20, h: 14,
+          hp: 1 + Math.floor(wave / 3),
+          spd: (0.5 + wave * 0.18) * (c % 2 === 0 ? 1 : -1)
+        });
+      }
+    }
+  }
+  spawnWave();
+
+  function tick() {
+    frame++;
+    ship.x += (mx - ship.x) * 0.14;
+    ship.x = Math.max(20, Math.min(W - 20, ship.x));
+
+    const fireRate = Math.max(6, 10 - Math.floor(wave / 2));
+    if (frame % fireRate === 0) bullets.push({ x: ship.x, y: ship.y - 10, spd: 11 });
+
+    enemies.forEach(e => {
+      e.x += e.spd; e.y += 0.06 + wave * 0.01;
+      if (e.x < 20 || e.x > W - 20) e.spd *= -1;
+    });
+
+    bullets = bullets.filter(b => { b.y -= b.spd; return b.y > -10; });
+
+    enemies = enemies.filter(e => {
+      bullets = bullets.filter(b => {
+        const hit = Math.abs(b.x - e.x) < e.w && Math.abs(b.y - e.y) < e.h;
+        if (hit) { e.hp--; setScore(score + 10); }
+        return !hit;
+      });
+      if (e.hp <= 0) {
+        for (let i = 0; i < 9; i++) {
+          particles.push({ x: e.x, y: e.y, vx: (Math.random() - 0.5) * 6, vy: (Math.random() - 2) * 3, life: 1, c: '#ff6644' });
+        }
+        return false;
+      }
+      if (e.y > H - 50) { gameOver = true; restartPending = true; }
+      return true;
+    });
+
+    if (!gameOver && enemies.length === 0) {
+      wave++; spawnWave();
+      toast('Wave ' + wave + ' incoming!');
+    }
+
+    particles = particles.filter(p => p.life > 0);
+    particles.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += 0.25; p.life -= 0.04; });
+
+    /* draw */
+    ctx.fillStyle = '#040d1a'; ctx.fillRect(0, 0, W, H);
+    /* stars */
+    stars.forEach(s => {
+      s.y += s.spd; if (s.y > H) s.y = 0;
+      ctx.fillStyle = `rgba(0,180,255,${s.r * 0.3})`; ctx.fillRect(s.x, s.y, s.r, s.r);
+    });
+    /* enemies */
+    enemies.forEach(e => {
+      ctx.fillStyle = '#ff6644'; ctx.fillRect(e.x - e.w / 2, e.y - e.h / 2, e.w, e.h);
+      ctx.strokeStyle = '#ffaa66'; ctx.lineWidth = 0.5; ctx.strokeRect(e.x - e.w / 2, e.y - e.h / 2, e.w, e.h);
+      if (e.hp > 1) {
+        ctx.fillStyle = '#ffcc00'; ctx.font = '8px monospace'; ctx.textAlign = 'center';
+        ctx.fillText(e.hp, e.x, e.y - e.h / 2 - 3); ctx.textAlign = 'left';
+      }
+    });
+    /* bullets */
+    bullets.forEach(b => { ctx.fillStyle = '#ffdd88'; ctx.fillRect(b.x - 2, b.y - 7, 4, 9); });
+    /* ship */
+    ctx.fillStyle = '#4488ff';
+    ctx.beginPath(); ctx.moveTo(ship.x, ship.y - ship.h / 2);
+    ctx.lineTo(ship.x - ship.w / 2, ship.y + ship.h / 2);
+    ctx.lineTo(ship.x + ship.w / 2, ship.y + ship.h / 2);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#88aaff'; ctx.lineWidth = 0.5; ctx.stroke();
+    /* thruster */
+    const tf = (Math.sin(frame * 0.4) + 1) * 4 + 4;
+    ctx.fillStyle = '#ff6600';
+    ctx.beginPath(); ctx.moveTo(ship.x - 5, ship.y + ship.h / 2);
+    ctx.lineTo(ship.x, ship.y + ship.h / 2 + tf);
+    ctx.lineTo(ship.x + 5, ship.y + ship.h / 2);
+    ctx.closePath(); ctx.fill();
+    /* particles */
+    particles.forEach(p => {
+      ctx.globalAlpha = p.life; ctx.fillStyle = p.c;
+      ctx.fillRect(p.x - 2, p.y - 2, 4, 4); ctx.globalAlpha = 1;
+    });
+    /* hud */
+    ctx.fillStyle = '#0a2540'; ctx.font = '9px monospace';
+    ctx.fillText('WAVE ' + wave, 14, 20);
+    ctx.fillText('MOVE MOUSE / TOUCH', W - 160, H - 14);
+
+    if (gameOver) {
+      ctx.fillStyle = 'rgba(4,13,26,0.85)'; ctx.fillRect(0, 0, W, H);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ff6644'; ctx.font = 'bold 26px monospace'; ctx.fillText('GAME OVER', W / 2, H / 2 - 24);
+      ctx.fillStyle = '#1a4060'; ctx.font = '10px monospace'; ctx.fillText('CLICK TO RESTART', W / 2, H / 2 + 8);
+      ctx.fillStyle = '#00d4ff'; ctx.font = 'bold 16px monospace'; ctx.fillText('WAVE ' + wave + ' · SCORE: ' + score, W / 2, H / 2 + 36);
+      ctx.textAlign = 'left';
+      return;
+    }
+    animId = requestAnimationFrame(tick);
+  }
+  animId = requestAnimationFrame(tick);
+}
+
+/* ═══════════════════════════════════════
+   LOGIC GRID
+═══════════════════════════════════════ */
+const GRID_SETS = [
+  ['LEAD','CRM','KPI','ROI'],
+  ['TASK','DEAL','PLAN','USER'],
+  ['FLOW','RBAC','DATA','SAAS'],
+  ['HOOK','PIPE','FORM','CARD'],
+  ['VITE','JEST','KANB','RBAC'],
+  ['API','UX','MVP','B2B'],
+];
+
+function initGrid() {
+  $('game-canvas').style.display = 'none';
+  $('quiz-area').style.display = 'none';
+  $('grid-area').style.display = 'flex';
+  document.onkeydown = e => { if (e.code === 'Escape') goHub(); };
+  score = 0;
+
+  const words = GRID_SETS[Math.floor(Math.random() * GRID_SETS.length)];
+  const all = [...words, ...words].sort(() => Math.random() - 0.5);
+  const cells = all.map((w, i) => ({ w, i, matched: false, flipped: false }));
+  let matched = 0, moves = 0, firstIdx = null, lock = false, startTime = Date.now();
+
+  function render() {
+    const ga = $('grid-area'); ga.innerHTML = '';
+    const hint = document.createElement('div'); hint.className = 'grid-hint';
+    const elapsed = Math.round((Date.now() - startTime) / 1000);
+    hint.textContent = 'MATCH PAIRS · CRM CONCEPTS · MOVES: ' + moves + ' · TIME: ' + elapsed + 's';
+    ga.appendChild(hint);
+
+    const board = document.createElement('div'); board.className = 'grid-board';
+    board.style.gridTemplateColumns = 'repeat(4, 56px)';
+    cells.forEach((c, idx) => {
+      const el = document.createElement('div'); el.className = 'grid-cell';
+      if (c.matched) { el.classList.add('matched'); el.textContent = c.w; }
+      else if (c.flipped) { el.classList.add('flipped'); el.textContent = c.w; }
+      else { el.textContent = '?'; }
+      if (!c.matched) el.addEventListener('click', () => handlePick(idx));
+      board.appendChild(el);
+    });
+    ga.appendChild(board);
+
+    if (matched === words.length) {
+      const t = Math.round((Date.now() - startTime) / 1000);
+      const pts = Math.max(100, 1200 - moves * 25 - t * 5);
+      setScore(pts);
+      const done = document.createElement('div'); done.className = 'grid-complete';
+      done.textContent = '✓ COMPLETE! ' + moves + ' MOVES · ' + t + 's · ' + pts + ' PTS';
+      ga.appendChild(done);
+      if (moves <= words.length + 2) toast('Efficiency Expert! ' + moves + ' moves');
+      const rb = document.createElement('button'); rb.className = 'back-btn';
+      rb.textContent = 'PLAY AGAIN'; rb.style.marginTop = '14px';
+      rb.onclick = initGrid; ga.appendChild(rb);
+    }
+  }
+
+  function handlePick(idx) {
+    if (lock || cells[idx].matched || cells[idx].flipped) return;
+    cells[idx].flipped = true;
+    if (firstIdx === null) { firstIdx = idx; render(); return; }
+    moves++;
+    if (cells[firstIdx].w === cells[idx].w && firstIdx !== idx) {
+      cells[firstIdx].matched = true; cells[idx].matched = true;
+      matched++; firstIdx = null; render();
+    } else {
+      render(); lock = true;
+      setTimeout(() => {
+        cells[firstIdx].flipped = false; cells[idx].flipped = false;
+        firstIdx = null; lock = false; render();
+      }, 900);
+    }
+  }
+  render();
+}
+
+/* ═══════════════════════════════════════
+   QUIZ MASTER
+═══════════════════════════════════════ */
+const QUESTIONS = [
+  { q: 'CRM înseamnă:', opts: ['Customer Relationship Management','Client Resource Module','Core Revenue Metrics','Custom React Module'], a: 0 },
+  { q: 'Ce face useState în React?', opts: ['Fetch date din API','Gestionează starea locală','Creează un server','Stilizează componente'], a: 1 },
+  { q: 'GitHub Actions este folosit pentru:', opts: ['Design de UI','CI/CD automation','Hosting static','Database backup'], a: 1 },
+  { q: 'KPI înseamnă:', opts: ['Key Performance Indicator','Kanban Process Index','Key Product Interface','Known Pipeline Issues'], a: 0 },
+  { q: 'RBAC înseamnă:', opts: ['React-Based App Controller','Role-Based Access Control','Remote Build And Cache','Runtime Browser API Call'], a: 1 },
+  { q: 'GitHub Pages este:', opts: ['Un tool de design','Hosting static gratuit','Un IDE online','Un sistem de ticketing'], a: 1 },
+  { q: 'Vite este:', opts: ['O librărie UI','Un bundler/dev server rapid','Un framework CSS','Un ORM pentru baze de date'], a: 1 },
+  { q: 'ROI înseamnă:', opts: ['React On Interface','Return On Investment','Role Of Integration','Render Output Index'], a: 1 },
+  { q: 'Ce este un kanban board?', opts: ['Un tip de grafic','Un sistem vizual de management al fluxului','Un algoritm de sortare','Un protocol de rețea'], a: 1 },
+  { q: 'Un SaaS (Software as a Service) este:', opts: ['Un limbaj de programare','Software livrat prin cloud ca abonament','Un tip de bază de date','Un protocol de securitate'], a: 1 },
+  { q: 'Ce înseamnă "deploy" în front-end?', opts: ['A scrie cod HTML','A publica o aplicație pe un server/hosting','A face debug','A instala pachete npm'], a: 1 },
+  { q: 'localStorage în browser:', opts: ['Stochează date pe server','Stochează date local, persistent','Trimite date prin API','Gestionează cookie-uri'], a: 1 },
+];
+
+function initQuiz() {
+  $('game-canvas').style.display = 'none';
+  $('grid-area').style.display = 'none';
+  $('quiz-area').style.display = 'flex';
+  document.onkeydown = e => { if (e.code === 'Escape') goHub(); };
+  score = 0;
+
+  const qs = [...QUESTIONS].sort(() => Math.random() - 0.5).slice(0, 10);
+  let qi = 0, streak = 0, timerVal = 15, timerInt = null, answered = false;
+
+  function render(locked, chosen) {
+    const qa = $('quiz-area'); qa.innerHTML = '';
+    const meta = document.createElement('div'); meta.className = 'quiz-meta';
+    meta.textContent = 'ÎNTREBARE ' + (qi + 1) + ' / ' + qs.length + ' · STREAK: ' + streak;
+    qa.appendChild(meta);
+    const qd = document.createElement('div'); qd.className = 'quiz-q'; qd.textContent = qs[qi].q;
+    qa.appendChild(qd);
+    const td = document.createElement('div'); td.className = 'quiz-timer' + (timerVal <= 5 ? ' urgent' : '');
+    td.id = 'qt'; td.textContent = timerVal; qa.appendChild(td);
+    const og = document.createElement('div'); og.className = 'quiz-opts';
+    qs[qi].opts.forEach((o, i) => {
+      const b = document.createElement('button'); b.className = 'quiz-opt'; b.textContent = o;
+      if (locked) {
+        b.disabled = true;
+        if (i === qs[qi].a) b.classList.add('correct');
+        else if (i === chosen) b.classList.add('wrong');
+      } else {
+        b.onclick = () => pick(i);
+      }
+      og.appendChild(b);
+    });
+    qa.appendChild(og);
+  }
+
+  function pick(i) {
+    if (answered) return; answered = true; clearInterval(timerInt);
+    const correct = i === qs[qi].a;
+    if (correct) {
+      streak++;
+      setScore(score + 100 + streak * 20 + timerVal * 2);
+      if (streak === 3) toast('Hot Streak! 3x');
+      if (streak === 5) toast('On Fire! 5x');
+    } else { streak = 0; }
+    render(true, i);
+    setTimeout(() => { qi++; if (qi >= qs.length) { done(); return; } answered = false; timerVal = 15; render(false, -1); startTimer(); }, 1100);
+  }
+
+  function startTimer() {
+    timerInt = setInterval(() => {
+      timerVal--;
+      const el = $('qt');
+      if (el) { el.textContent = timerVal; if (timerVal <= 5) el.classList.add('urgent'); }
+      if (timerVal <= 0) {
+        clearInterval(timerInt); answered = true; streak = 0; render(true, -1);
+        setTimeout(() => { qi++; if (qi >= qs.length) { done(); return; } answered = false; timerVal = 15; render(false, -1); startTimer(); }, 1100);
+      }
+    }, 1000);
+  }
+
+  function done() {
+    clearInterval(timerInt);
+    const qa = $('quiz-area'); qa.innerHTML = '';
+    const wrap = document.createElement('div'); wrap.style.cssText = 'text-align:center; display:flex; flex-direction:column; align-items:center; gap:14px;';
+    const sv = document.createElement('div'); sv.style.cssText = 'font-size:42px; font-weight:900; color:#ffcc00; letter-spacing:6px;'; sv.textContent = score;
+    const sl = document.createElement('div'); sl.className = 'quiz-meta'; sl.textContent = 'SCOR FINAL · ' + qs.length + ' ÎNTREBĂRI';
+    const rb = document.createElement('button'); rb.className = 'back-btn'; rb.textContent = 'JOACĂ DIN NOU';
+    rb.onclick = () => { score = 0; initQuiz(); };
+    wrap.appendChild(sv); wrap.appendChild(sl); wrap.appendChild(rb);
+    qa.appendChild(wrap);
+    if (score >= 800) toast('Quiz Champion! 800+');
+    if (score >= 1200) toast('Perfect Run! 1200+');
+  }
+
+  render(false, -1); startTimer();
+}
+
+/* ── INIT ── */
+updateHubScores();
+</script>
+</body>
+</html>
